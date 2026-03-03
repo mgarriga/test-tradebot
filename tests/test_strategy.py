@@ -18,6 +18,9 @@ class TestEMACrossoverStrategy:
         
         df = pd.DataFrame({
             'close': prices,
+            'high': [p + 2 for p in prices],  # High is 2 above close
+            'low': [p - 2 for p in prices],   # Low is 2 below close
+            'open': prices,                   # Open = close for simplicity
             'timestamp': pd.date_range(start='2024-01-01', periods=len(prices), freq='4h')
         })
         return df
@@ -25,7 +28,7 @@ class TestEMACrossoverStrategy:
     @pytest.fixture
     def strategy(self):
         """Create strategy instance"""
-        return EMACrossoverStrategy(ema_fast=9, ema_slow=21)
+        return EMACrossoverStrategy(ema_fast=9, ema_slow=21, sma_trend=None, adx_period=14, adx_threshold=20)
     
     def test_strategy_initialization(self, strategy):
         """Test strategy initializes correctly"""
@@ -62,10 +65,13 @@ class TestEMACrossoverStrategy:
         
         df = pd.DataFrame({
             'close': prices,
+            'high': [p + 2 for p in prices],
+            'low': [p - 2 for p in prices],
+            'open': prices,
             'timestamp': pd.date_range(start='2024-01-01', periods=len(prices), freq='4h')
         })
         
-        strategy = EMACrossoverStrategy(ema_fast=2, ema_slow=5)
+        strategy = EMACrossoverStrategy(ema_fast=2, ema_slow=5, sma_trend=None, adx_period=14, adx_threshold=20)
         signals = strategy.generate_signals(df)
         
         # Should have at least one buy signal (1) after crossover
@@ -79,10 +85,13 @@ class TestEMACrossoverStrategy:
         
         df = pd.DataFrame({
             'close': prices,
+            'high': [p + 2 for p in prices],
+            'low': [p - 2 for p in prices],
+            'open': prices,
             'timestamp': pd.date_range(start='2024-01-01', periods=len(prices), freq='4h')
         })
         
-        strategy = EMACrossoverStrategy(ema_fast=2, ema_slow=5)
+        strategy = EMACrossoverStrategy(ema_fast=2, ema_slow=5, sma_trend=None, adx_period=14, adx_threshold=20)
         signals = strategy.generate_signals(df)
         
         # Should have at least one sell signal (-1) after crossover

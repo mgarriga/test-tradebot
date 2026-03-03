@@ -21,6 +21,10 @@ MAX_POSITION_SIZE_PERCENT = 5.0  # 5% of total balance per trade
 # ============ STRATEGY PARAMETERS ============
 EMA_FAST = 9
 EMA_SLOW = 21
+SMA_TREND = 200  
+ADX_PERIOD = 14  # ADX period for strength filter
+ADX_THRESHOLD = 20  # Lowered from 25 to be less restrictive
+BREAK_EVEN_PROFIT_PERCENT = 4.0  # Move SL to entry when profit reaches 4%
 
 # ============ DATABASE ============
 DB_PATH = "trades.db"
