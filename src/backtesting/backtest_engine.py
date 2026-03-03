@@ -254,14 +254,6 @@ class BacktestEngine:
                 'price': slipped_price,
                 'quantity': quantity
             })
-
-            # Record the buy as a trade entry for tests that expect immediate recording
-            self.trades.append({
-                'type': 'BUY',
-                'price': price,
-                'quantity': quantity,
-                'entry_time': entry_ts
-            })
     
     def _execute_sell(self, timestamp, price, quantity=None):
         """Execute a sell order - closes oldest position first (FIFO)"""
