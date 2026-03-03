@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 from src.config import *
 from src.data.ccxt_loader import CCXTDataLoader
-from src.strategy.ema_crossover import EMACrossoverStrategy
+from src.strategy.factory import get_strategy
 from src.backtesting.backtest_engine import BacktestEngine
 from src.backtesting.performance_metrics import PerformanceMetrics
 from tabulate import tabulate
@@ -26,16 +26,21 @@ def main():
     print(f"  Timeframe: {TIMEFRAME}")
     print(f"  Backtest Period: {BACKTEST_DAYS} days")
     print(f"  Initial Capital: ${INITIAL_CAPITAL:,.2f}")
-    print(f"  Strategy: EMA Crossover ({EMA_FAST}/{EMA_SLOW})")
+    print(f"  Strategy: {SELECTED_STRATEGY}")
     print(f"  Stop Loss: {STOP_LOSS_PERCENT}%")
     print(f"  Take Profit: {TAKE_PROFIT_PERCENT}%")
     print(f"  Commission: {COMMISSION * 100}%")
     print(f"  Slippage: {SLIPPAGE * 100}%")
     
-    # Load data
-    print(f"\n[1] Loading data from {EXCHANGE}...")
-    loader = CCXTDataLoader(exchange=EXCHANGE, symbol=SYMBOL)
-    ohlcv_df = loader.fetch_ohlcv(timeframe=TIMEFRAME, days=BACKTEST_DAYS)
+    # Load data (CSV override if provided)
+    print(f"\n[1] Loading data...")
+    if DATA_CSV and os.path.exists(DATA_CSV):
+        print(f"    Loading data from CSV: {DATA_CSV}")
+        ohlcv_df = pd.read_csv(DATA_CSV, parse_dates=['timestamp'])
+    else:
+        print(f"    Loading data from {EXCHANGE} via CCXT...")
+        loader = CCXTDataLoader(exchange=EXCHANGE, symbol=SYMBOL)
+        ohlcv_df = loader.fetch_ohlcv(timeframe=TIMEFRAME, days=BACKTEST_DAYS)
     num_candles = len(ohlcv_df)
     print(f"    Loaded {num_candles} candles")
     print(f"    Date range: {ohlcv_df['timestamp'].min()} to {ohlcv_df['timestamp'].max()}")
@@ -53,13 +58,18 @@ def main():
     
     # Generate signals
     print(f"\n[2] Generating trading signals...")
-    strategy = EMACrossoverStrategy(
-        ema_fast=EMA_FAST, 
-        ema_slow=EMA_SLOW,
-        sma_trend=SMA_TREND,
-        adx_period=ADX_PERIOD,
-        adx_threshold=ADX_THRESHOLD
-    )
+    # Strategy selection via factory
+    if SELECTED_STRATEGY.lower() == 'auto':
+        # Auto: decide based on SMA200 last price
+        tmp = ohlcv_df.copy()
+        tmp['sma200'] = tmp['close'].rolling(window=SMA_TREND).mean()
+        latest = tmp.iloc[-1]
+        mode = 'trend' if latest['close'] > latest['sma200'] else 'reversion'
+        print(f"    Auto selected: {mode}")
+        strategy = get_strategy(mode)
+    else:
+        strategy = get_strategy(SELECTED_STRATEGY)
+
     signals_df = strategy.generate_signals(ohlcv_df)
     
     buy_signals = (signals_df['signal'] == 1).sum()
@@ -69,13 +79,17 @@ def main():
     
     # Show filter effectiveness
     print(f"\n[2b] Filter Statistics:")
-    if SMA_TREND is not None:
+    if 'sma_trend' in signals_df.columns and not signals_df['sma_trend'].isna().all():
         above_sma200 = (signals_df['close'] > signals_df['sma_trend']).sum()
         print(f"    Bars above SMA{SMA_TREND}: {above_sma200}/{len(signals_df)}")
     else:
-        print(f"    SMA Trend Filter: DISABLED")
-    strong_adx = (signals_df['adx'] > ADX_THRESHOLD).sum()
-    print(f"    Bars with ADX > {ADX_THRESHOLD}: {strong_adx}/{len(signals_df)}")
+        print(f"    SMA Trend Filter: NOT PRESENT")
+
+    if 'adx' in signals_df.columns:
+        strong_adx = (signals_df['adx'] > ADX_THRESHOLD).sum()
+        print(f"    Bars with ADX > {ADX_THRESHOLD}: {strong_adx}/{len(signals_df)}")
+    else:
+        print(f"    ADX: NOT CALCULATED")
     
     # Run backtest
     print(f"\n[3] Running backtest...")

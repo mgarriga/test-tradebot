@@ -26,5 +26,11 @@ ADX_PERIOD = 14  # ADX period for strength filter
 ADX_THRESHOLD = 20  # Lowered from 25 to be less restrictive
 BREAK_EVEN_PROFIT_PERCENT = 4.0  # Move SL to entry when profit reaches 4%
 
+# Strategy selection: 'trend', 'reversion', or 'auto'
+SELECTED_STRATEGY = 'auto'
+
+# Optional CSV data file (if provided, runner will use this file instead of CCXT)
+DATA_CSV = 'data/eth_4h_90d.csv'
+
 # ============ DATABASE ============
 DB_PATH = "trades.db"
