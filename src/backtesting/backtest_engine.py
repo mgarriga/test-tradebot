@@ -53,6 +53,7 @@ class BacktestEngine:
         self.stop_loss_percent = 3.0
         self.take_profit_percent = 8.0
         self.max_position_size_percent = 5.0
+        self.break_even_profit_percent = 4.0  # Move SL to entry when profit reaches 4%
         
         # Trading state
         self.trades: List[Dict] = []
@@ -144,7 +145,7 @@ class BacktestEngine:
         }
 
     def _check_position_exit(self, current_price, timestamp, high, low):
-        """Check if any position should exit due to SL or TP"""
+        """Check if any position should exit due to SL or TP. Also check for break-even."""
         pos_key = next(iter(self.positions), None)
         
         if pos_key is None:
@@ -153,15 +154,26 @@ class BacktestEngine:
         position = self.positions[pos_key]
         entry_price = position['entry_price']
         
+        # Check if break-even stop should be activated
+        current_profit_percent = ((current_price - entry_price) / entry_price) * 100
+        if current_profit_percent >= self.break_even_profit_percent:
+            # Move stop loss to entry price if not already there
+            if not position.get('break_even_activated', False):
+                position['original_sl_percent'] = self.stop_loss_percent
+                position['break_even_activated'] = True
+                # Effective SL is now at entry price (0% loss)
+        
+        # Use break-even SL if activated
+        effective_sl = entry_price if position.get('break_even_activated', False) else entry_price * (1 - self.stop_loss_percent / 100)
+        
         # Check take profit
         if current_price >= entry_price * (1 + self.take_profit_percent / 100):
             self._execute_sell(timestamp, current_price)
             return
         
         # Check stop loss (use low price for more realistic exit)
-        if low <= entry_price * (1 - self.stop_loss_percent / 100):
-            exit_price = entry_price * (1 - self.stop_loss_percent / 100)
-            self._execute_sell(timestamp, exit_price)
+        if low <= effective_sl:
+            self._execute_sell(timestamp, effective_sl)
             return
         
         # Calculate performance metrics

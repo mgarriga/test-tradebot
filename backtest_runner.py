@@ -53,13 +53,29 @@ def main():
     
     # Generate signals
     print(f"\n[2] Generating trading signals...")
-    strategy = EMACrossoverStrategy(ema_fast=EMA_FAST, ema_slow=EMA_SLOW)
+    strategy = EMACrossoverStrategy(
+        ema_fast=EMA_FAST, 
+        ema_slow=EMA_SLOW,
+        sma_trend=SMA_TREND,
+        adx_period=ADX_PERIOD,
+        adx_threshold=ADX_THRESHOLD
+    )
     signals_df = strategy.generate_signals(ohlcv_df)
     
     buy_signals = (signals_df['signal'] == 1).sum()
     sell_signals = (signals_df['signal'] == -1).sum()
-    print(f"    Buy signals: {buy_signals}")
+    print(f"    Buy signals (with filters): {buy_signals}")
     print(f"    Sell signals: {sell_signals}")
+    
+    # Show filter effectiveness
+    print(f"\n[2b] Filter Statistics:")
+    if SMA_TREND is not None:
+        above_sma200 = (signals_df['close'] > signals_df['sma_trend']).sum()
+        print(f"    Bars above SMA{SMA_TREND}: {above_sma200}/{len(signals_df)}")
+    else:
+        print(f"    SMA Trend Filter: DISABLED")
+    strong_adx = (signals_df['adx'] > ADX_THRESHOLD).sum()
+    print(f"    Bars with ADX > {ADX_THRESHOLD}: {strong_adx}/{len(signals_df)}")
     
     # Run backtest
     print(f"\n[3] Running backtest...")
@@ -71,6 +87,7 @@ def main():
     backtester.stop_loss_percent = STOP_LOSS_PERCENT
     backtester.take_profit_percent = TAKE_PROFIT_PERCENT
     backtester.max_position_size_percent = MAX_POSITION_SIZE_PERCENT
+    backtester.break_even_profit_percent = BREAK_EVEN_PROFIT_PERCENT
     
     results = backtester.run(ohlcv_df, signals_df)
     
